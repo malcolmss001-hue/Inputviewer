@@ -12,8 +12,8 @@ interface IUserService {
     // auto-detected touchscreen device and streams parsed samples to listener.
     // Safe to call once per connection; calling again while already running
     // is a no-op.
-    void startCapture(ITouchListener listener);
+    void startCapture(ITouchListener listener) = 1;
 
     // Stops the getevent process and background thread, if running.
-    void stopCapture();
+    void stopCapture() = 2;
 }
