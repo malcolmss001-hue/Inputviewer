@@ -51,7 +51,7 @@
         android:layout_height="wrap_content" />
 
     <TextView
-        android:text="1. Tap \"Position over app\" below, switch to eFootball, then drag the ring (your finger can touch anywhere) onto its joystick. Tap \"Done positioning\" when it lines up."
+        android:text="1. Tap &quot;Position over app&quot; below, switch to eFootball, then drag the ring (your finger can touch anywhere) onto its joystick. Tap &quot;Done positioning&quot; when it lines up."
         android:layout_marginTop="20dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
