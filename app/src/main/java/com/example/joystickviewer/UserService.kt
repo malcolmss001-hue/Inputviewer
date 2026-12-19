@@ -1,6 +1,6 @@
 package com.example.joystickviewer
 
-import android.os.Process
+import android.os.Process as AndroidProcess
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -14,13 +14,13 @@ class UserService : IUserService.Stub() {
 
     @Volatile private var running = false
     private var captureThread: Thread? = null
-    private var geteventProcess: Process? = null
+    private var geteventProcess: java.lang.Process? = null
 
     // Required by Shizuku's contract: it calls this (via a reserved
     // transaction code) when the service should exit.
     override fun destroy() {
         stopCapture()
-        Process.killProcess(Process.myPid())
+        AndroidProcess.killProcess(AndroidProcess.myPid())
     }
 
     override fun startCapture(listener: ITouchListener) {
