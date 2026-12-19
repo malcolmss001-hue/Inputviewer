@@ -47,7 +47,8 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnRequestShizuku).setOnClickListener { requestShizuku() }
         findViewById<Button>(R.id.btnRequestOverlay).setOnClickListener { requestOverlayPermission() }
-        findViewById<Button>(R.id.btnStart).setOnClickListener { startOverlay() }
+        findViewById<Button>(R.id.btnCalibrate).setOnClickListener { startOverlay(calibrate = true) }
+        findViewById<Button>(R.id.btnStart).setOnClickListener { startOverlay(calibrate = false) }
         findViewById<Button>(R.id.btnStop).setOnClickListener { stopOverlay() }
 
         val seekRadius = findViewById<SeekBar>(R.id.seekRadius)
@@ -141,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
-    private fun startOverlay() {
+    private fun startOverlay(calibrate: Boolean) {
         if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "Grant Shizuku permission first.", Toast.LENGTH_SHORT).show()
             return
@@ -151,12 +152,17 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val intent = Intent(this, OverlayService::class.java)
+            .putExtra(OverlayService.EXTRA_CALIBRATE, calibrate)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent)
         } else {
             startService(intent)
         }
-        Toast.makeText(this, "Overlay started — switch to eFootball now.", Toast.LENGTH_SHORT).show()
+        val msg = if (calibrate)
+            "Switch to eFootball — drag the ring onto its joystick, then tap \"Done positioning\"."
+        else
+            "Overlay started — switch to eFootball now."
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
     }
 
     private fun stopOverlay() {

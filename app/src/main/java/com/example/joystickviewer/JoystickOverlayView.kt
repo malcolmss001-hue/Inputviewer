@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.view.MotionEvent
 import android.view.View
 import kotlin.math.min
 
@@ -15,9 +16,11 @@ import kotlin.math.min
  *    "highlight" threshold (full-tilt), mirroring the existing Joystick
  *    Boost preview widget's full-tilt ring cue.
  *
- * This view never consumes touches (the hosting WindowManager layout uses
- * FLAG_NOT_TOUCHABLE), so it can sit on top of eFootball without affecting
- * play.
+ * Normally this view never consumes touches (the hosting WindowManager
+ * layout uses FLAG_NOT_TOUCHABLE), so it sits on top of eFootball without
+ * affecting play. While `calibrating` is true, OverlayService instead makes
+ * the window touchable so the ring can be dragged directly on top of the
+ * game to line it up with eFootball's own joystick.
  */
 class JoystickOverlayView(context: Context) : View(context) {
 
@@ -25,6 +28,12 @@ class JoystickOverlayView(context: Context) : View(context) {
     var centerY: Float = 0f
     var radius: Float = 143f
     var highlightPct: Int = 95
+
+    // When true, dragging anywhere on screen moves the ring's center instead
+    // of being ignored. OverlayService flips this (and the window's touch
+    // flags) together.
+    var calibrating: Boolean = false
+    var onDragged: ((Float, Float) -> Unit)? = null
 
     // Current touch, in the same screen-pixel space as centerX/centerY.
     // null when the finger is up / no touch yet.
@@ -83,5 +92,19 @@ class JoystickOverlayView(context: Context) : View(context) {
             val drawY = centerY + (clampedDist * Math.sin(angle)).toFloat()
             canvas.drawCircle(drawX, drawY, 16f, if (isDown) touchDotPaintDown else touchDotPaintUp)
         }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!calibrating) return false
+        when (event.action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                centerX = event.x
+                centerY = event.y
+                onDragged?.invoke(centerX, centerY)
+                postInvalidateOnAnimation()
+                return true
+            }
+        }
+        return false
     }
 }

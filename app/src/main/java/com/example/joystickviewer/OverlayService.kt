@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.Button
 import rikka.shizuku.Shizuku
 
 /**
@@ -29,11 +30,18 @@ class OverlayService : Service() {
         const val CHANNEL_ID = "joystick_viewer_overlay"
         const val NOTIF_ID = 1
         const val ACTION_STOP = "com.example.joystickviewer.STOP"
+        // Extra on the start intent: true = start in draggable calibration
+        // mode (ring is touchable, taps don't reach the game underneath);
+        // false/absent = normal pass-through mode for actual play.
+        const val EXTRA_CALIBRATE = "calibrate"
     }
 
     private lateinit var windowManager: WindowManager
     private lateinit var overlayView: JoystickOverlayView
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var overlayAdded = false
+    private var calibrating = false
+    private var doneButtonView: Button? = null
 
     private var userService: IUserService? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -98,21 +106,28 @@ class OverlayService : Service() {
 
         createNotificationChannel()
         startForeground(NOTIF_ID, buildNotification())
-        addOverlay()
-        bindShizukuService()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
+            return START_NOT_STICKY
         }
+        val wantCalibrate = intent?.getBooleanExtra(EXTRA_CALIBRATE, false) ?: false
+        if (!overlayAdded) {
+            addOverlay()
+            bindShizukuService()
+            overlayAdded = true
+        }
+        setCalibrateMode(wantCalibrate)
         return START_STICKY
     }
 
     override fun onDestroy() {
         try { userService?.stopCapture() } catch (_: Exception) {}
         try { Shizuku.unbindUserService(userServiceArgs, userServiceConnection, true) } catch (_: Exception) {}
-        try { windowManager.removeView(overlayView) } catch (_: Exception) {}
+        hideDoneButton()
+        try { if (overlayAdded) windowManager.removeView(overlayView) } catch (_: Exception) {}
         super.onDestroy()
     }
 
@@ -163,6 +178,71 @@ class OverlayService : Service() {
         windowManager.addView(overlayView, params)
     }
 
+    /**
+     * Switches the live overlay between:
+     *  - calibrating=true: the ring is touchable and draggable anywhere on
+     *    screen (so you can position it directly over eFootball's stick
+     *    while looking at the game), and a small "Done" button appears.
+     *  - calibrating=false: pass-through mode — the overlay draws but never
+     *    intercepts touches, so eFootball plays normally underneath.
+     */
+    private fun setCalibrateMode(enabled: Boolean) {
+        calibrating = enabled
+        overlayView.calibrating = enabled
+        overlayView.onDragged = if (enabled) {
+            { x, y -> Prefs.setCenter(this, x.toInt(), y.toInt()) }
+        } else null
+
+        val params = layoutParams ?: return
+        params.flags = if (enabled) {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        } else {
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        }
+        try { windowManager.updateViewLayout(overlayView, params) } catch (_: Exception) {}
+
+        if (enabled) showDoneButton() else hideDoneButton()
+    }
+
+    private fun showDoneButton() {
+        if (doneButtonView != null) return
+        val button = Button(this).apply {
+            text = "Done positioning"
+            setOnClickListener { setCalibrateMode(false) }
+        }
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else
+            @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = 24
+            y = 80
+        }
+        try {
+            windowManager.addView(button, params)
+            doneButtonView = button
+        } catch (_: Exception) {}
+    }
+
+    private fun hideDoneButton() {
+        val button = doneButtonView ?: return
+        try { windowManager.removeView(button) } catch (_: Exception) {}
+        doneButtonView = null
+    }
+
     private fun applyTouch(rawX: Int, rawY: Int, down: Boolean) {
         if (deviceMaxX <= 0 || deviceMaxY <= 0) {
             // Device info not yet known; fall back to stored prefs from a
@@ -195,7 +275,7 @@ class OverlayService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Joystick Viewer running")
-            .setContentText("Showing live touch position — visual only, no input is sent.")
+            .setContentText("Shows live touch position — visual only, no input is ever sent to the game.")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .addAction(0, "Stop", stopPending)
             .setOngoing(true)

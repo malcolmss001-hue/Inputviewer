@@ -51,8 +51,21 @@
         android:layout_height="wrap_content" />
 
     <TextView
-        android:text="Drag inside the box to position the joystick ring where it sits on top of eFootball's own stick."
+        android:text="1. Tap \"Position over app\" below, switch to eFootball, then drag the ring (your finger can touch anywhere) onto its joystick. Tap \"Done positioning\" when it lines up."
         android:layout_marginTop="20dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <Button
+        android:id="@+id/btnCalibrate"
+        android:text="Position over app"
+        android:layout_marginTop="8dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:text="The box below is just a rough preview of radius/highlight size — it is NOT where the overlay actually appears. Use \"Position over app\" above for the real placement."
+        android:layout_marginTop="16dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
 
@@ -103,7 +116,7 @@
 
     <Button
         android:id="@+id/btnStart"
-        android:text="Start overlay"
+        android:text="Start overlay (play mode)"
         android:layout_marginTop="20dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
