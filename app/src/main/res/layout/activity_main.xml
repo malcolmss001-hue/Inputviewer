@@ -64,7 +64,7 @@
         android:layout_height="wrap_content" />
 
     <TextView
-        android:text="The box below is just a rough preview of radius/highlight size — it is NOT where the overlay actually appears. Use \"Position over app\" above for the real placement."
+        android:text="The box below is just a rough preview of radius/highlight size — it is NOT where the overlay actually appears. Use &quot;Position over app&quot; above for the real placement."
         android:layout_marginTop="16dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
