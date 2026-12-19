@@ -31,3 +31,25 @@ jobs:
         with:
           name: joystick-viewer-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # actions/upload-artifact stores on Azure Blob Storage, which isn't
+      # reachable from some clients/networks. Commit the built APK straight
+      # into a dedicated branch instead, so it can be fetched with a plain
+      # `git pull` over github.com.
+      - name: Publish APK to apk-builds branch
+        run: |
+          mkdir -p /tmp/apk-out
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/apk-out/JoystickViewer-debug.apk
+          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git fetch origin apk-builds || true
+          if git show-ref --verify --quiet refs/remotes/origin/apk-builds; then
+            git checkout -B apk-builds origin/apk-builds
+          else
+            git checkout --orphan apk-builds
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          cp /tmp/apk-out/JoystickViewer-debug.apk ./JoystickViewer-debug.apk
+          git add JoystickViewer-debug.apk
+          git commit -m "Build APK from ${GITHUB_SHA}" --allow-empty
+          git push -f origin apk-builds
